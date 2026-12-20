@@ -32,7 +32,10 @@
       save();
     }
 
+    let moving = false;   // true while "Correct!" is on screen, before the next question
     cfg.buttons.check.onclick = () => {
+      if(moving) return;
+      if(!(cfg.answerEl.value ?? '').trim()){ window.IxlUI.toast('Type your answer first.'); cfg.answerEl.focus(); return; }
       const q = data[i % data.length];
       attempts++;
       const user = (cfg.answerEl.value ?? '').trim();
@@ -42,18 +45,19 @@
         cfg.feedbackEl.textContent = 'Correct!';
         cfg.feedbackEl.className = 'feedback ok';
         window.IxlUI.confetti(cfg.topicId);
-        i++;
+        moving = true;
+        setTimeout(()=>{ if(!moving) return; moving = false; i++; renderQ(); }, 1300);
       }else{
         streak = 0;
         cfg.feedbackEl.textContent = (q.explainWrong || 'Try breaking it into simpler steps.');
         cfg.feedbackEl.className = 'feedback no';
+        cfg.answerEl.select();
       }
       updateHud();
-      renderQ();
     };
 
-    cfg.buttons.next.onclick = () => { i++; renderQ(); };
-    cfg.buttons.skip.onclick = () => { i++; renderQ(); };
+    cfg.buttons.next.onclick = () => { moving = false; i++; renderQ(); };
+    cfg.buttons.skip.onclick = () => { moving = false; i++; renderQ(); };
     cfg.buttons.hint.onclick = () => {
       const q = data[i % data.length];
       window.IxlUI.toast(q.hint || 'Look at place value or a simpler case.');

@@ -39,7 +39,7 @@
     .mascot svg{width:70px;height:70px; transform:translateY(-3px)}
     .top-right{margin-left:auto; text-align:right;}
     .sub{font-size:12px; opacity:0.95}
-    .layout{display:grid; grid-template-columns: 1fr 360px; gap:22px; padding:22px;}
+    .layout{display:grid; grid-template-columns: minmax(0,1fr) 360px; gap:22px; padding:22px;}
     .card{background:var(--card); border-radius:16px; padding:18px; box-shadow:var(--shadow);}
     nav.tabs{display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap;}
     .tab{background:linear-gradient(180deg, #fff, #fbfbff); padding:10px 12px; border-radius:12px; cursor:pointer; border:1px solid rgba(12,12,40,0.03);}
@@ -66,7 +66,7 @@
     .mini{font-size:13px; color:var(--muted); padding:8px; border-radius:8px; background:linear-gradient(180deg,#fff,#fbfbff); border:1px solid rgba(15,15,40,0.03)}
     footer{padding:18px 22px; font-size:13px; color:var(--muted); width:100%; text-align:center;}
     /* responsive */
-    @media (max-width:980px){ .layout{grid-template-columns:1fr; } .sidebar{order:2} header{flex-wrap:wrap} .mascot{display:none}}
+    @media (max-width:980px){ .layout{grid-template-columns:minmax(0,1fr); padding:12px} .sidebar{order:2} header{flex-wrap:wrap} .mascot{display:none}}
     /* small confetti container */
     #confettiCanvas{position:fixed; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:9999;}
     /* teacher notes */
@@ -254,65 +254,6 @@
       window.__spawnConfetti = spawnConfetti;
     })();
 
-    /*****************************
-     * Simple simulated Python runner
-     * (supports: assignments, print(), input(), int())
-     *****************************/
-    function simulatePython(code, simulatedInput = ""){
-      const lines = code.split('\\n').map(l=>l.trim()).filter(Boolean);
-      const vars = {};
-      const outputs = [];
-      // helper: replace variable names in expression with JSON stringified values from vars
-      function substitute(expr){
-        // replace int(...) with parseInt
-        expr = expr.replace(/int\\(([^)]+)\\)/g, (m, inner)=>`parseInt(${substitute(inner)})`);
-        // replace input(...) with JSON value of simulatedInput
-        expr = expr.replace(/input\\(([^)]*)\\)/g, (_m, _a)=> JSON.stringify(simulatedInput));
-        // tokenize to replace var names: simple approach - replace standalone words that match var keys
-        // sort keys by length desc to avoid partial replacement
-        const keys = Object.keys(vars).sort((a,b)=>b.length-a.length);
-        for(const k of keys){
-          // replace only standalone var occurrences (word boundaries)
-          const v = JSON.stringify(vars[k]);
-          const re = new RegExp('\\\\b' + k + '\\\\b', 'g');
-          expr = expr.replace(re, v);
-        }
-        return expr;
-      }
-
-      for(const raw of lines){
-        const line = raw;
-        if(line.startsWith('#')) continue;
-        if(line.startsWith('print(') && line.endsWith(')')){
-          const inner = line.slice(6, -1);
-          try{
-            const jsExpr = substitute(inner);
-            // eval in safe function wrapper
-            const val = Function('"use strict"; return ('+jsExpr+')')();
-            outputs.push(String(val));
-          }catch(e){
-            outputs.push('ERROR');
-          }
-          continue;
-        }
-        if(line.includes('=')){
-          const parts = line.split('=');
-          const left = parts.shift().trim();
-          const right = parts.join('=').trim();
-          try{
-            const jsExpr = substitute(right);
-            const val = Function('"use strict"; return ('+jsExpr+')')();
-            vars[left] = val;
-          }catch(e){
-            vars[left] = undefined;
-          }
-          continue;
-        }
-        // raw expression (like just print or something) - ignore for now
-      }
-      return {outputs, vars};
-    }
-
     /***********************
      * UI + exercises logic
      ***********************/
@@ -323,17 +264,17 @@
           // level: easy, medium, hard
           if(level==='easy'){
             const x = randInt(1,9);
-            const code = `x = ${x}\\nprint(x)`;
+            const code = `x = ${x}\nprint(x)`;
             const answer = String(x);
             return {code, answer, hint: 'What value was stored in x?'};
           } else if(level==='medium'){
             const x = randInt(1,9), y = randInt(1,9);
-            const code = `x = ${x}\\ny = x + ${y}\\nprint(y)`;
+            const code = `x = ${x}\ny = x + ${y}\nprint(y)`;
             const answer = String(x + y);
             return {code, answer, hint: 'Follow assignments top to bottom.'};
           } else {
             const x = randInt(1,9), y = randInt(1,9);
-            const code = `x = ${x}\\ny = x\\nx = ${y}\\nprint(y)`;
+            const code = `x = ${x}\ny = x\nx = ${y}\nprint(y)`;
             // note: print(y) prints original x value stored into y
             const answer = String(x);
             return {code, answer, hint: 'Variables copy values; changing x after copying does not change y.'};
@@ -351,19 +292,23 @@
             return {code:`print(${a} + ${b})`, answer:String(a + b), hint:'Addition happens inside print.'};
           } else {
             const name = pick(['"Asha"','"Benny"','"Kai"']);
-            return {code:`greeting = "Hi " + ${name}\\nprint(greeting)`, answer: "Hi " + name.replace(/"/g,''), hint: 'String concatenation with +.'};
+            return {code:`greeting = "Hi " + ${name}\nprint(greeting)`, answer: "Hi " + name.replace(/"/g,''), hint: 'String concatenation with +.'};
           }
         }
       },
       input: {
         title: "Input",
+        // "typed" is what the person at the keyboard answers; the student predicts the last line printed
         makeProblem: (level)=>{
           if(level==='easy'){
-            return {code:`name = input("What is your name?")\\nprint("Hello " + name)`, answerPlaceholder:'Type a name (e.g., Sam)', hint:'Type the input and then press Run'};
+            const name = pick(['Sam','Asha','Leo','Mia']);
+            return {code:`name = input("What is your name? ")\nprint("Hello " + name)`, typed:[name], answer:'Hello ' + name, hint:'The + joins the two pieces of text.'};
           } else if(level==='medium'){
-            return {code:`num = int(input("Give a number: "))\\nprint(num + 5)`, answerPlaceholder:'If you type 3, output will be 8', hint:'Try small numbers'};
+            const n = randInt(2,20);
+            return {code:`num = int(input("Give a number: "))\nprint(num + 5)`, typed:[n], answer:String(n + 5), hint:'int() turns the typed text into a number.'};
           } else {
-            return {code:`a = int(input("a: "))\\nb = int(input("b: "))\\nprint(a * b)`, answerPlaceholder:'Multiply the two numbers', hint:'Two inputs needed — type each separated by comma in the input box (first,second)'};
+            const a = randInt(2,9), b = randInt(2,9);
+            return {code:`a = int(input("a: "))\nb = int(input("b: "))\nprint(a * b)`, typed:[a, b], answer:String(a * b), hint:'The first answer goes in a, the second goes in b.'};
           }
         }
       },
@@ -417,10 +362,11 @@
         const ex = document.createElement('div');
         ex.className = 'exercise';
         ex.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+          <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:flex-start;">
             <div>
               <div style="font-weight:800; margin-bottom:6px">Problem ${idx+1} <span style="font-weight:600; font-size:13px; color:var(--muted)">(${p.level})</span></div>
               <pre class="code" id="code-${idx}">${p.code}</pre>
+              ${p.typed ? `<div style="font-weight:700; margin-top:6px">The person types: ${p.typed.join(', then ')}</div>` : ''}
               <div class="hint" id="hint-${idx}">${p.hint || ''}</div>
             </div>
             <div style="width:260px; text-align:center">
@@ -468,33 +414,7 @@
       const userRaw = (answerEl.value || '').trim();
       attempts++;
       document.getElementById('attempts').textContent = attempts;
-      // if topic is input with two inputs separated by comma for some hard problems
-      if(currentTopic === 'input'){
-        // prepare simulatedInput
-        let simInput = userRaw;
-        // for problems that require two inputs (we asked to comma separate), handle specially
-        if(p.code.includes('\\n') && p.code.split('\\n').filter(Boolean).length>2 && userRaw.includes(',')){
-          // treat "a,b" → run simulate with first then second: we'll adapt simulatedInput to be first for first input; but our simple simulatePython uses single simulatedInput string for all input() calls.
-          // To support multiple inputs, we implement an adapter: if userRaw has comma, we will replace input(...) calls in code with the respective values directly.
-          const vals = userRaw.split(',').map(s=>s.trim());
-          // replace input() occurrences in code sequentially
-          let replCode = p.code;
-          let i = 0;
-          replCode = replCode.replace(/input\\(([^)]*)\\)/g, ()=> JSON.stringify(vals[i++]||''));
-          const result = simulatePython(replCode, '');
-          const out = result.outputs.join('\\n');
-          checkAnswer(idx, out);
-        } else {
-          // normal single input: simulation uses userRaw as the input value
-          try{
-            const res = simulatePython(p.code, userRaw);
-            const out = res.outputs.join('\\n');
-            checkAnswer(idx, out);
-          }catch(e){
-            checkAnswer(idx, 'ERROR');
-          }
-        }
-      } else {
+      {
         // non-input problems: compute expected from p.answer (some are string, some numbers)
         // For operations where answer may be float, accept approx (2 decimals)
         let correct = p.answer;
@@ -507,7 +427,7 @@
             correctAnswer(idx);
             return;
           } else {
-            wrongAnswer(idx, `Expected ${expected}`);
+            wrongAnswer(idx, p.hint);
             return;
           }
         } else {
@@ -516,40 +436,9 @@
             correctAnswer(idx);
             return;
           } else {
-            wrongAnswer(idx, `Expected ${String(correct)}`);
+            wrongAnswer(idx, p.hint);
             return;
           }
-        }
-      }
-    }
-
-    function checkAnswer(idx, out){
-      // called for input-simulated answers
-      const userInputEl = document.getElementById(`answer-${idx}`);
-      const userRaw = userInputEl.value.trim();
-      const resultOut = (out === undefined ? '' : String(out).trim());
-      // Accept equality ignoring trailing .0 for numbers
-      const normalizedUser = userRaw;
-      // For input-based questions we compare user's typed expected output equal to the simulation output OR (if user provided the input to feed) consider showing the output as the feedback.
-      // We'll accept two modes:
-      // - If user typed the input value (for input exercises) we will display the computed output and mark correct if user's expected-output matches computed output (if they typed that).
-      // - If user typed input value and left answer blank, we'll show result as "Output: ...".
-      if(normalizedUser === '' || normalizedUser.indexOf('->')===0){
-        // show the output to help them learn
-        const fb = document.getElementById(`feedback-${idx}`);
-        fb.innerHTML = `<span class="hint">Output: <strong>${escapeHtml(resultOut)}</strong></span>`;
-        // this is not scored
-      } else {
-        // If user typed e.g., "Sam" as input, they might expect to see "Hello Sam" — they should type expected output in answer box.
-        // Our UI asks them to type the output: so compare the answer they typed to the computed output. If they typed input value instead, they can type the expected output.
-        // We'll treat the current answer as user's claimed output (i.e., they type what print would show).
-        // To disambiguate, if their answer equals simulation output => correct.
-        const theirClaim = normalizedUser;
-        if(theirClaim === resultOut){
-          correctAnswer(idx);
-        } else {
-          // If they likely entered input instead of output, give helpful feedback (show output)
-          wrongAnswer(idx, `Output is: ${escapeHtml(resultOut)}`);
         }
       }
     }
@@ -567,7 +456,6 @@
       // progress bar
       const prog = Math.min(100, Math.floor((correctCount / 12) * 100));
       document.getElementById('progressBar').style.width = prog + '%';
-      document.getElementById('scoreBox').innerHTML = '★ ' + score;
       // confetti
       window.__spawnConfetti(innerWidth/2, innerHeight/4, 40);
       // small delay then disable input for that exercise
@@ -599,7 +487,6 @@
     renderContent();
 
     function updateSidebar(){
-      document.getElementById('leaders').querySelector('.mini strong#yourPoints')?.textContent = score;
       document.getElementById('yourPoints').textContent = score;
     }
   </script>

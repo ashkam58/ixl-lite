@@ -1,9 +1,3 @@
-**Planning HTML output**
-
-I need to create a single-file HTML with CSS and JS, following specific formatting rules. The developer wants headings, so I’ll likely use an H3 with "Fraction Fun Single File" as the title. The file should be concise and polished, with animations, a cartoon style, and interactive elements. Accessible buttons and random questions should be included, along with ARIA attributes. I'll aim for a clean, colorful layout using a comic font, and make sure the code is understandable without over-complication.
-### Fraction Fun — single-file HTML (HTML + CSS + JS)
-
-```html
 <!doctype html>
 <html lang="en">
 <head>
@@ -93,7 +87,7 @@ I need to create a single-file HTML with CSS and JS, following specific formatti
       <div class="controls" aria-live="polite">
         <div style="display:flex;align-items:center;gap:10px;">
           <button id="nextBtn" class="btn small neutral sparkle" title="New question">New Challenge</button>
-          <div class="hint">Level: <strong id="levelText">Easy</strong></div>
+          <button type="button" class="btn small" id="levelBtn" title="Change level">Level: <span id="levelText">Easy</span></button>
         </div>
 
         <div style="margin-top:12px;font-weight:700">Which fraction is shaded?</div>
@@ -135,32 +129,20 @@ I need to create a single-file HTML with CSS and JS, following specific formatti
 
     function randFrom(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 
+    // One wedge per slice, drawn as a single SVG so the slices always fill the pizza exactly
     function buildPizza(den, shadedCount){
-      plate.innerHTML = ''; // clear
-      const total = den;
-      for(let i=0;i<total;i++){
-        const slice = document.createElement('div');
-        slice.className = 'slice';
-        const angle = (360/total) * i;
-        slice.style.transform = `rotate(${angle}deg) translateX(-50%)`;
-        // inner topping area (visual pizza surface)
-        const topping = document.createElement('div');
-        topping.className = 'topping';
-        // add some pepperonis (5 per slice max but vary)
-        for(let p=0;p<3;p++){
-          const pep = document.createElement('div');
-          pep.className = 'pep';
-          topping.appendChild(pep);
+      const at = (deg, r)=>{ const a = (deg-90)*Math.PI/180; return `${(100+r*Math.cos(a)).toFixed(2)} ${(100+r*Math.sin(a)).toFixed(2)}`; };
+      const step = 360/den, start = Math.floor(Math.random()*den);
+      let art = '<circle cx="100" cy="100" r="98" fill="#d98a3d"/>';
+      for(let i=0;i<den;i++){
+        const from = i*step, shaded = (i-start+den)%den < shadedCount;
+        art += `<path d="M100 100 L${at(from,88)} A88 88 0 ${step>180?1:0} 1 ${at(from+step,88)} Z" fill="${shaded?'#ff4b4b':'#ffe9a8'}" stroke="#fff" stroke-width="4"/>`;
+        for(const [turn, r] of [[.5,62],[.28,42],[.72,42]]){
+          const [x,y] = at(from+step*turn, r).split(' ');
+          art += `<circle cx="${x}" cy="${y}" r="5" fill="${shaded?'#ffde03':'#f0b94a'}"/>`;
         }
-        slice.appendChild(topping);
-        // shaded if index < shadedCount
-        if(i < shadedCount) slice.classList.add('shaded');
-        // slight staggered animation delay for fun
-        slice.style.transitionDelay = (i*30)+'ms';
-        plate.appendChild(slice);
       }
-      // shuffle which slices are shaded visually by rotating entire plate a bit
-      plate.style.transform = `rotate(${Math.floor(Math.random()*20-10)}deg)`;
+      plate.innerHTML = `<svg viewBox="0 0 200 200" width="100%" height="100%">${art}</svg>`;
     }
 
     function fractionToLabel(n,d){ return `${n}/${d}`; }
@@ -202,7 +184,9 @@ I need to create a single-file HTML with CSS and JS, following specific formatti
 
     function checkAnswer(choice, btnElement){
       state.total++;
-      const corr = (choice === state.current.label);
+      // 1/2 and 2/4 are the same amount, so any equal fraction is right
+      const [n, d] = choice.split('/').map(Number);
+      const corr = (n*state.current.den === state.current.num*d);
       if(corr){ state.score++; feedback.textContent = '🎉 Correct! Nice spotting.'; feedback.style.color = 'green'; btnElement.style.boxShadow = '0 8px 18px rgba(0,200,120,.18)'; }
       else { feedback.textContent = `😅 Not quite. Correct answer: ${state.current.label}`; feedback.style.color = '#b00020'; btnElement.style.boxShadow = '0 8px 18px rgba(255,80,80,.18)'; }
       updateScore();
@@ -255,7 +239,7 @@ I need to create a single-file HTML with CSS and JS, following specific formatti
     });
 
     // initial setup with small UI to select level using long press on next button (or cycle with L)
-    nextBtn.addEventListener('contextmenu', (e)=>{ e.preventDefault(); cycleLevel(); });
+    document.getElementById('levelBtn').addEventListener('click', ()=>cycleLevel());
     function cycleLevel(){
       const order = ['easy','mid','hard'];
       const cur = order.indexOf(state.level);
@@ -273,8 +257,6 @@ I need to create a single-file HTML with CSS and JS, following specific formatti
     }
     init();
   </script>
-</body>
-</html>
 <script>
   (function(){
     const parts = location.pathname.split('/').filter(Boolean);
@@ -286,4 +268,5 @@ I need to create a single-file HTML with CSS and JS, following specific formatti
     document.body.appendChild(s);
   })();
 </script>
-```
+</body>
+</html>

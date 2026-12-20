@@ -101,13 +101,22 @@
             margin-left: -10px;
             margin-bottom: -20px;
         }
+        /* phones: topics become one row across the top */
+        @media (max-width: 767px) {
+            #shell { flex-direction: column; height: auto; min-height: 100vh; }
+            #side { position: static; width: 100%; height: auto; }
+            #side > div { padding: 12px; }
+            #topic-nav { display: flex; gap: 8px; padding: 8px 12px 12px; overflow-x: auto; }
+            #topic-nav > * { flex: none; margin: 0 !important; }
+            #shell > main { margin-left: 0; height: auto; min-width: 0; width: 100%; }
+        }
     </style>
 </head>
 <body class="bg-blue-50 text-gray-900">
 
-    <div class="flex h-screen">
+    <div id="shell" class="flex h-screen">
         <!-- Sidebar Navigation -->
-        <nav class="w-72 h-full bg-gradient-to-b from-blue-700 to-blue-600 text-white shadow-2xl flex flex-col fixed">
+        <nav id="side" class="w-72 h-full bg-gradient-to-b from-blue-700 to-blue-600 text-white shadow-2xl flex flex-col fixed">
             <div class="p-6 text-center">
                 <h1 class="text-3xl font-bold text-yellow-300">Geometry Jive!</h1>
                 <p class="text-sm text-blue-100">Angle Adventure</p>
@@ -812,6 +821,7 @@
             }
             
             function loadVocabQuestion() {
+                if (!document.getElementById('practice-title')) return; // the student moved to another tab
                 const q = practiceState.questions[practiceState.currentQuestion];
                 if (!q) {
                     showFinalScore('vocab');
@@ -833,6 +843,7 @@
             
             function checkVocabAnswer(answer) {
                 const q = practiceState.questions[practiceState.currentQuestion];
+                if (!q) return;
                 const feedbackEl = document.getElementById('practice-feedback');
                 
                 if (answer === q.type) {
@@ -864,6 +875,7 @@
             }
             
             function loadAnglePairQuestion() {
+                if (!document.getElementById('practice-title')) return; // the student moved to another tab
                 const q = practiceState.questions[practiceState.currentQuestion];
                 if (!q) {
                     showFinalScore('pair');
@@ -894,6 +906,7 @@
 
             function checkAnglePairAnswer(answer) {
                 const q = practiceState.questions[practiceState.currentQuestion];
+                if (!q) return;
                 const correct = answer === q.answer;
                 
                 if (correct) {
@@ -942,6 +955,7 @@
             }
 
             function loadNumericQuestion(title, defaultPrompt) {
+                if (!document.getElementById('practice-title')) return; // the student moved to another tab
                 const q = practiceState.questions[practiceState.currentQuestion];
                 if (!q) {
                     showFinalScore('numeric');
@@ -970,9 +984,11 @@
 
             function checkNumericAnswer() {
                 const q = practiceState.questions[practiceState.currentQuestion];
+                if (!q) return;
                 const input = document.getElementById('numeric-answer');
                 const answer = parseFloat(input.value);
                 const feedbackEl = document.getElementById('practice-feedback');
+                if (Number.isNaN(answer)) { feedbackEl.textContent = 'Type a number first.'; return; }
 
                 if (answer === q.answer) {
                     practiceState.score++;
@@ -983,10 +999,11 @@
                     showModal('Not quite!', `The correct answer was ${q.answer}. You entered ${answer}.`, false);
                 }
                 
+                const title = document.getElementById('practice-title').textContent;
                 practiceState.currentQuestion++;
                 modalNextBtn.onclick = () => {
                     hideModal();
-                    loadNumericQuestion(document.getElementById('practice-title').textContent, '');
+                    loadNumericQuestion(title, '');
                 };
             }
             
